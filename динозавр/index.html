@@ -1,0 +1,743 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Динозаврик в пустыне</title>
+    <style>
+        * {
+            margin: 0;
+            padding: 0;
+            box-sizing: border-box;
+            font-family: 'Arial', sans-serif;
+        }
+        
+        body {
+            background-color: #f5f5f5;
+            display: flex;
+            justify-content: center;
+            align-items: center;
+            min-height: 100vh;
+            overflow: hidden;
+        }
+        
+        #gameContainer {
+            position: relative;
+            width: 800px;
+            height: 400px;
+            background-color: #f7f7f7;
+            border: 2px solid #333;
+            overflow: hidden;
+        }
+        
+        /* Стили для меню */
+        .menu {
+            position: absolute;
+            top: 0;
+            left: 0;
+            width: 100%;
+            height: 100%;
+            display: flex;
+            flex-direction: column;
+            justify-content: center;
+            align-items: center;
+            background-color: rgba(255, 248, 225, 0.95);
+            z-index: 20;
+        }
+        
+        .menu h1 {
+            font-size: 48px;
+            margin-bottom: 30px;
+            color: #8B4513;
+            text-shadow: 2px 2px 4px rgba(0, 0, 0, 0.2);
+        }
+        
+        .menu h2 {
+            font-size: 36px;
+            margin-bottom: 30px;
+            color: #d32f2f;
+        }
+        
+        .menu p {
+            font-size: 18px;
+            margin-bottom: 40px;
+            color: #8B4513;
+            text-align: center;
+            max-width: 80%;
+        }
+        
+        .score-display {
+            font-size: 24px;
+            font-weight: bold;
+            color: #1976d2;
+            margin-bottom: 30px;
+        }
+        
+        .btn {
+            padding: 12px 30px;
+            font-size: 20px;
+            background-color: #FF9800;
+            color: white;
+            border: none;
+            border-radius: 5px;
+            cursor: pointer;
+            margin: 10px;
+            transition: background-color 0.3s, transform 0.2s;
+            min-width: 200px;
+        }
+        
+        .btn:hover {
+            background-color: #F57C00;
+            transform: scale(1.05);
+        }
+        
+        .btn-exit {
+            background-color: #795548;
+        }
+        
+        .btn-exit:hover {
+            background-color: #5D4037;
+        }
+        
+        /* Игровые элементы */
+        #gameCanvas {
+            position: absolute;
+            top: 0;
+            left: 0;
+            width: 100%;
+            height: 100%;
+        }
+        
+        #score {
+            position: absolute;
+            top: 20px;
+            right: 20px;
+            font-size: 24px;
+            font-weight: bold;
+            color: #8B4513;
+            z-index: 10;
+            background-color: rgba(255, 248, 225, 0.7);
+            padding: 5px 15px;
+            border-radius: 10px;
+        }
+        
+        .instructions {
+            position: absolute;
+            bottom: 20px;
+            left: 0;
+            width: 100%;
+            text-align: center;
+            font-size: 16px;
+            color: #8B4513;
+            z-index: 10;
+            background-color: rgba(255, 248, 225, 0.7);
+            padding: 5px;
+        }
+        
+        .hidden {
+            display: none;
+        }
+    </style>
+</head>
+<body>
+    <div id="gameContainer">
+        <!-- Главное меню -->
+        <div id="mainMenu" class="menu">
+            <h1>Динозаврик в пустыне</h1>
+            <p>Прыгайте через кактусы, нажимая пробел или кликая по игровому полю. Чем больше очков вы набираете, тем сложнее становится игра!</p>
+            <button id="playBtn" class="btn">Играть</button>
+        </div>
+        
+        <!-- Меню Game Over -->
+        <div id="gameOverMenu" class="menu hidden">
+            <h2>Game Over</h2>
+            <div id="finalScore" class="score-display">Очков: 0</div>
+            <button id="restartBtn" class="btn">Начать сначала</button>
+            <button id="exitBtn" class="btn btn-exit">Выход в меню</button>
+        </div>
+        
+        <!-- Игровое поле -->
+        <div id="gameArea" class="hidden">
+            <canvas id="gameCanvas"></canvas>
+            <div id="score">Очки: 0</div>
+            <div class="instructions">Нажмите ПРОБЕЛ или кликните для прыжка</div>
+        </div>
+    </div>
+
+    <script>
+        // Элементы DOM
+        const mainMenu = document.getElementById('mainMenu');
+        const gameOverMenu = document.getElementById('gameOverMenu');
+        const gameArea = document.getElementById('gameArea');
+        const playBtn = document.getElementById('playBtn');
+        const restartBtn = document.getElementById('restartBtn');
+        const exitBtn = document.getElementById('exitBtn');
+        const scoreElement = document.getElementById('score');
+        const finalScoreElement = document.getElementById('finalScore');
+        const gameCanvas = document.getElementById('gameCanvas');
+        const ctx = gameCanvas.getContext('2d');
+        
+        // ===== АНИМАЦИЯ ДИНОЗАВРА =====
+        // 👇 СЮДА ВСТАВЬТЕ НАЗВАНИЯ ВАШИХ 7 ФАЙЛОВ (6 бег + 1 прыжок)
+        const frameFiles = [
+            'dino1.PNG',  // 👈 1 кадр бега (замените на своё название)
+            'dino2.PNG',  // 👈 2 кадр бега (замените на своё название)
+            'dino3.PNG',  // 👈 3 кадр бега (замените на своё название)
+            'dino4.PNG',  // 👈 4 кадр бега (замените на своё название)
+            'dino5.PNG',  // 👈 5 кадр бега (замените на своё название)
+            'dino6.PNG',  // 👈 6 кадр бега (замените на своё название)
+            'dinojump.PNG'   // 👈 кадр прыжка (замените на своё название)
+        ];
+        
+        let dinoFrames = [];
+        let framesLoaded = false;
+        let currentRunFrame = 0;
+        let frameTimer = 0;
+
+        function loadAllFrames() {
+            let loadedCount = 0;
+            frameFiles.forEach((file, index) => {
+                let img = new Image();
+                img.src = file;
+                img.onload = () => {
+                    loadedCount++;
+                    if (loadedCount === frameFiles.length) framesLoaded = true;
+                };
+                img.onerror = () => {
+                    // Заглушка если файл не найден
+                    let canvas = document.createElement('canvas');
+                    canvas.width = 70;
+                    canvas.height = 80;
+                    let ctx = canvas.getContext('2d');
+                    ctx.fillStyle = index === 6 ? '#FF5722' : '#4CAF50';
+                    ctx.fillRect(10, 10, 50, 60);
+                    let img = new Image();
+                    img.src = canvas.toDataURL();
+                    dinoFrames[index] = img;
+                    loadedCount++;
+                    if (loadedCount === frameFiles.length) framesLoaded = true;
+                };
+                dinoFrames[index] = img;
+            });
+        }
+        
+        // Игровые переменные
+        let gameActive = false;
+        let score = 0;
+        let gameSpeed = 5;
+        let frames = 0;
+        let sunRotation = 0;
+        let sunGlow = 0;
+        let sunGlowDirection = 1;
+        
+        // Высота земли
+        const groundHeight = 100;
+        const groundTop = 300;
+        
+        // Позиция динозавра
+        let dino = {
+            x: 50,
+            y: groundTop - 80,
+            width: 50,
+            height: 60,
+            jumping: false,
+            jumpHeight: 120,
+            jumpSpeed: 18,
+            gravity: 0.9,
+            velocity: 0,
+            groundY: groundTop - 80
+        };
+        
+        let cacti = [];
+        let clouds = [];
+        let dunes = [];
+        
+        // Размеры игрового поля
+        gameCanvas.width = 800;
+        gameCanvas.height = 400;
+        
+        function initClouds() {
+            clouds = [];
+            for (let i = 0; i < 4; i++) {
+                clouds.push({
+                    x: Math.random() * 800,
+                    y: Math.random() * 100 + 30,
+                    width: Math.random() * 70 + 60,
+                    height: Math.random() * 30 + 25,
+                    speed: Math.random() * 0.4 + 0.2,
+                    circles: []
+                });
+                
+                const cloud = clouds[clouds.length - 1];
+                const numCircles = Math.floor(Math.random() * 4) + 3;
+                for (let j = 0; j < numCircles; j++) {
+                    cloud.circles.push({
+                        x: Math.random() * cloud.width - cloud.width/2,
+                        y: Math.random() * cloud.height - cloud.height/2,
+                        radius: Math.random() * 15 + 10
+                    });
+                }
+            }
+        }
+        
+        function initDunes() {
+            dunes = [];
+            let currentX = -100;
+            while (currentX < 900) {
+                dunes.push({
+                    x: currentX,
+                    width: Math.random() * 150 + 100,
+                    height: Math.random() * 40 + 20,
+                    speed: Math.random() * 0.5 + 0.2,
+                    color: Math.random() > 0.5 ? '#FFB74D' : '#FF9800'
+                });
+                currentX += dunes[dunes.length - 1].width * 0.8;
+            }
+        }
+        
+        function createCactus() {
+            const types = [1, 2, 3];
+            const type = types[Math.floor(Math.random() * types.length)];
+            let width, height;
+            
+            switch(type) {
+                case 1:
+                    height = Math.random() * 40 + 40;
+                    width = Math.random() * 15 + 15;
+                    break;
+                case 2:
+                    height = Math.random() * 50 + 35;
+                    width = Math.random() * 25 + 20;
+                    break;
+                case 3:
+                    height = Math.random() * 45 + 40;
+                    width = Math.random() * 35 + 25;
+                    break;
+            }
+            
+            return {
+                x: gameCanvas.width,
+                y: groundTop - height,
+                width: width,
+                height: height,
+                type: type,
+                passed: false
+            };
+        }
+        
+        // 👇 НОВАЯ ФУНКЦИЯ ОТРИСОВКИ ДИНОЗАВРА (с анимацией)
+        function drawDino() {
+            if (!framesLoaded) {
+                ctx.fillStyle = '#4CAF50';
+                ctx.fillRect(dino.x, dino.y, 96, 106);
+                return;
+            }
+            
+            let frameIndex;
+            if (dino.jumping) {
+                frameIndex = 6; // Кадр прыжка
+            } else {
+                frameTimer++;
+                if (frameTimer > 4) { // 👈 ЗДЕСЬ МОЖНО ИЗМЕНИТЬ СКОРОСТЬ (8)
+                    frameTimer = 0;
+                    currentRunFrame = (currentRunFrame + 1) % 6;
+                }
+                frameIndex = currentRunFrame;
+            }
+            
+            let img = dinoFrames[frameIndex];
+            if (img && img.complete && img.naturalHeight !== 0) {
+                // 👇 ЗДЕСЬ НАСТРОЙТЕ РАЗМЕР ВАШИХ КАРТИНОК (70, 80)
+                ctx.drawImage(img, dino.x, dino.y - 10, 96, 106);
+            } else {
+                ctx.fillStyle = '#4CAF50';
+                ctx.fillRect(dino.x, dino.y, 96, 106);
+            }
+        }
+        
+        function drawSun() {
+            sunRotation += 0.02;
+            sunGlow += sunGlowDirection * 0.03;
+            if (sunGlow > 1.5 || sunGlow < 0.5) sunGlowDirection *= -1;
+            
+            const sunX = 700;
+            const sunY = 80;
+            const sunRadius = 30;
+            
+            const glowGradient = ctx.createRadialGradient(sunX, sunY, sunRadius, sunX, sunY, sunRadius * (2 + sunGlow));
+            glowGradient.addColorStop(0, 'rgba(255, 235, 59, 0.8)');
+            glowGradient.addColorStop(0.5, 'rgba(255, 193, 7, 0.3)');
+            glowGradient.addColorStop(1, 'rgba(255, 152, 0, 0)');
+            
+            ctx.fillStyle = glowGradient;
+            ctx.beginPath();
+            ctx.arc(sunX, sunY, sunRadius * (2 + sunGlow), 0, Math.PI * 2);
+            ctx.fill();
+            
+            const sunGradient = ctx.createRadialGradient(sunX - 5, sunY - 5, 0, sunX, sunY, sunRadius);
+            sunGradient.addColorStop(0, '#FFF176');
+            sunGradient.addColorStop(1, '#FFB300');
+            
+            ctx.save();
+            ctx.translate(sunX, sunY);
+            ctx.rotate(sunRotation);
+            ctx.fillStyle = sunGradient;
+            ctx.beginPath();
+            ctx.arc(0, 0, sunRadius, 0, Math.PI * 2);
+            ctx.fill();
+            
+            ctx.strokeStyle = '#FF8F00';
+            ctx.lineWidth = 3;
+            ctx.lineCap = 'round';
+            
+            for (let i = 0; i < 12; i++) {
+                const angle = (i * Math.PI) / 6;
+                const x1 = Math.cos(angle) * (sunRadius + 5);
+                const y1 = Math.sin(angle) * (sunRadius + 5);
+                const x2 = Math.cos(angle) * (sunRadius + 20);
+                const y2 = Math.sin(angle) * (sunRadius + 20);
+                ctx.beginPath();
+                ctx.moveTo(x1, y1);
+                ctx.lineTo(x2, y2);
+                ctx.stroke();
+            }
+            
+            ctx.restore();
+        }
+        
+        function drawCactus(cactus) {
+            ctx.fillStyle = '#2E7D32';
+            
+            switch(cactus.type) {
+                case 1:
+                    ctx.fillRect(cactus.x, cactus.y, cactus.width, cactus.height);
+                    ctx.fillStyle = '#1B5E20';
+                    for (let i = 0; i < cactus.height; i += 15) {
+                        ctx.fillRect(cactus.x + 3, cactus.y + i, 4, 8);
+                        ctx.fillRect(cactus.x + cactus.width - 7, cactus.y + i, 4, 8);
+                    }
+                    ctx.fillStyle = '#4CAF50';
+                    ctx.beginPath();
+                    ctx.arc(cactus.x + cactus.width/2, cactus.y, 6, 0, Math.PI * 2);
+                    ctx.fill();
+                    break;
+                    
+                case 2:
+                    ctx.fillRect(cactus.x, cactus.y, 15, cactus.height);
+                    const branchHeight = cactus.height * 0.7;
+                    const branchY = cactus.y + cactus.height - branchHeight;
+                    ctx.fillRect(cactus.x + 10, branchY, 15, branchHeight);
+                    ctx.fillStyle = '#1B5E20';
+                    for (let i = 0; i < cactus.height; i += 15) {
+                        ctx.fillRect(cactus.x + 5, cactus.y + i, 3, 8);
+                    }
+                    for (let i = 0; i < branchHeight; i += 12) {
+                        ctx.fillRect(cactus.x + 13, branchY + i, 3, 6);
+                    }
+                    break;
+                    
+                case 3:
+                    ctx.fillRect(cactus.x + 10, cactus.y, 15, cactus.height);
+                    ctx.fillRect(cactus.x, cactus.y + 20, 15, cactus.height * 0.6);
+                    ctx.fillRect(cactus.x + 20, cactus.y + 10, 15, cactus.height * 0.7);
+                    ctx.fillStyle = '#1B5E20';
+                    for (let i = 0; i < cactus.height; i += 15) {
+                        ctx.fillRect(cactus.x + 15, cactus.y + i, 3, 8);
+                    }
+                    break;
+            }
+            
+            ctx.fillStyle = 'rgba(0, 0, 0, 0.2)';
+            ctx.fillRect(cactus.x - 2, groundTop, cactus.width + 4, 3);
+        }
+        
+        function drawClouds() {
+            clouds.forEach(cloud => {
+                ctx.fillStyle = 'rgba(255, 255, 255, 0.9)';
+                cloud.circles.forEach(circle => {
+                    ctx.beginPath();
+                    ctx.arc(cloud.x + circle.x, cloud.y + circle.y, circle.radius, 0, Math.PI * 2);
+                    ctx.fill();
+                });
+                
+                ctx.fillStyle = 'rgba(200, 200, 200, 0.3)';
+                cloud.circles.forEach(circle => {
+                    ctx.beginPath();
+                    ctx.arc(cloud.x + circle.x - 3, cloud.y + circle.y + 3, circle.radius - 2, 0, Math.PI * 2);
+                    ctx.fill();
+                });
+            });
+        }
+        
+        function drawDunes() {
+            dunes.forEach(dune => {
+                ctx.save();
+                
+                const duneGradient = ctx.createLinearGradient(dune.x, groundTop - dune.height/2, dune.x, groundTop);
+                duneGradient.addColorStop(0, dune.color);
+                duneGradient.addColorStop(1, dune.color === '#FF9800' ? '#F57C00' : '#FFA726');
+                
+                ctx.fillStyle = duneGradient;
+                
+                ctx.beginPath();
+                ctx.moveTo(dune.x, groundTop);
+                ctx.bezierCurveTo(dune.x + dune.width/4, groundTop - dune.height, dune.x + 3*dune.width/4, groundTop - dune.height, dune.x + dune.width, groundTop);
+                ctx.lineTo(dune.x + dune.width, groundTop + 5);
+                ctx.lineTo(dune.x, groundTop + 5);
+                ctx.closePath();
+                ctx.fill();
+                
+                ctx.strokeStyle = 'rgba(139, 69, 19, 0.2)';
+                ctx.lineWidth = 1;
+                
+                for (let i = 1; i < 3; i++) {
+                    const lineY = groundTop - (i * dune.height/3);
+                    const startX = dune.x + (dune.width/6) * i;
+                    const endX = dune.x + dune.width - (dune.width/6) * i;
+                    ctx.beginPath();
+                    ctx.moveTo(startX, lineY);
+                    ctx.lineTo(endX, lineY);
+                    ctx.stroke();
+                }
+                
+                ctx.restore();
+            });
+        }
+        
+        function drawGround() {
+            const gradient = ctx.createLinearGradient(0, groundTop, 0, gameCanvas.height);
+            gradient.addColorStop(0, '#FFB74D');
+            gradient.addColorStop(0.5, '#FF9800');
+            gradient.addColorStop(1, '#F57C00');
+            
+            ctx.fillStyle = gradient;
+            ctx.fillRect(0, groundTop, gameCanvas.width, groundHeight);
+            
+            ctx.fillStyle = 'rgba(139, 69, 19, 0.3)';
+            for (let i = 0; i < gameCanvas.width; i += 10) {
+                for (let j = 0; j < groundHeight; j += 10) {
+                    if (Math.random() > 0.7) {
+                        const x = i + Math.random() * 8;
+                        const y = groundTop + j + Math.random() * 8;
+                        const size = Math.random() * 3 + 1;
+                        ctx.beginPath();
+                        ctx.arc(x, y, size, 0, Math.PI * 2);
+                        ctx.fill();
+                    }
+                }
+            }
+            
+            ctx.fillStyle = '#8B4513';
+            ctx.fillRect(0, groundTop, gameCanvas.width, 3);
+        }
+        
+        function drawBackground() {
+            const gradient = ctx.createLinearGradient(0, 0, 0, groundTop);
+            gradient.addColorStop(0, '#87CEEB');
+            gradient.addColorStop(0.6, '#B3E5FC');
+            gradient.addColorStop(1, '#E1F5FE');
+            
+            ctx.fillStyle = gradient;
+            ctx.fillRect(0, 0, gameCanvas.width, groundTop);
+        }
+        
+        function updateDino() {
+            if (dino.jumping) {
+                dino.y += dino.velocity;
+                dino.velocity += dino.gravity;
+                
+                if (dino.y >= dino.groundY) {
+                    dino.y = dino.groundY;
+                    dino.jumping = false;
+                    dino.velocity = 0;
+                }
+            }
+        }
+        
+        function jump() {
+            if (!dino.jumping && gameActive) {
+                dino.jumping = true;
+                dino.velocity = -dino.jumpSpeed;
+            }
+        }
+        
+        function updateCacti() {
+            cacti.forEach(cactus => {
+                cactus.x -= gameSpeed;
+            });
+            
+            cacti = cacti.filter(cactus => cactus.x > -cactus.width);
+            
+            if (frames % 90 === 0) {
+                cacti.push(createCactus());
+            }
+            
+            cacti.forEach(cactus => {
+                if (!cactus.passed && cactus.x + cactus.width < dino.x) {
+                    cactus.passed = true;
+                    score += 1;
+                    scoreElement.textContent = `Очки: ${score}`;
+                    
+                    if (score % 10 === 0) {
+                        gameSpeed += 0.5;
+                    }
+                }
+                
+                const dinoCollisionY = dino.y + 15;
+                const dinoCollisionHeight = dino.height - 15;
+                
+                if (
+                    dino.x < cactus.x + cactus.width &&
+                    dino.x + dino.width > cactus.x &&
+                    dinoCollisionY < cactus.y + cactus.height &&
+                    dinoCollisionY + dinoCollisionHeight > cactus.y
+                ) {
+                    gameOver();
+                }
+            });
+        }
+        
+        function updateClouds() {
+            clouds.forEach(cloud => {
+                cloud.x -= cloud.speed;
+                if (cloud.x < -cloud.width * 2) {
+                    cloud.x = gameCanvas.width + cloud.width;
+                    cloud.y = Math.random() * 100 + 30;
+                    
+                    cloud.circles = [];
+                    const numCircles = Math.floor(Math.random() * 4) + 3;
+                    for (let j = 0; j < numCircles; j++) {
+                        cloud.circles.push({
+                            x: Math.random() * cloud.width - cloud.width/2,
+                            y: Math.random() * cloud.height - cloud.height/2,
+                            radius: Math.random() * 15 + 10
+                        });
+                    }
+                }
+            });
+        }
+        
+        function updateDunes() {
+            dunes.forEach(dune => {
+                dune.x -= dune.speed;
+                if (dune.x < -dune.width) {
+                    let maxX = -Infinity;
+                    dunes.forEach(otherDune => {
+                        if (otherDune.x > maxX) maxX = otherDune.x;
+                    });
+                    
+                    dune.x = maxX + dune.width * 0.8;
+                    dune.height = Math.random() * 40 + 20;
+                    dune.width = Math.random() * 150 + 100;
+                    dune.color = Math.random() > 0.5 ? '#FFB74D' : '#FF9800';
+                }
+            });
+        }
+        
+        function gameLoop() {
+            if (!gameActive) return;
+            
+            frames++;
+            
+            ctx.clearRect(0, 0, gameCanvas.width, gameCanvas.height);
+            
+            drawBackground();
+            drawDunes();
+            drawClouds();
+            drawSun();
+            drawGround();
+            drawDino();
+            
+            cacti.forEach(drawCactus);
+            
+            updateDino();
+            updateCacti();
+            updateClouds();
+            updateDunes();
+            
+            requestAnimationFrame(gameLoop);
+        }
+        
+        function gameOver() {
+            gameActive = false;
+            finalScoreElement.textContent = `Очков: ${score}`;
+            gameOverMenu.classList.remove('hidden');
+            gameArea.classList.add('hidden');
+        }
+        
+        function startGame() {
+            gameActive = true;
+            score = 0;
+            gameSpeed = 5;
+            frames = 0;
+            sunRotation = 0;
+            sunGlow = 0.5;
+            sunGlowDirection = 1;
+            cacti = [];
+            
+            dino.y = dino.groundY;
+            dino.jumping = false;
+            dino.velocity = 0;
+            
+            initClouds();
+            initDunes();
+            
+            scoreElement.textContent = `Очки: ${score}`;
+            mainMenu.classList.add('hidden');
+            gameOverMenu.classList.add('hidden');
+            gameArea.classList.remove('hidden');
+            
+            gameLoop();
+        }
+        
+        playBtn.addEventListener('click', startGame);
+        restartBtn.addEventListener('click', startGame);
+        exitBtn.addEventListener('click', () => {
+            gameOverMenu.classList.add('hidden');
+            mainMenu.classList.remove('hidden');
+        });
+        
+        document.addEventListener('keydown', (e) => {
+            if (e.code === 'Space' && gameActive) {
+                jump();
+                e.preventDefault();
+            }
+            
+            if (e.code === 'Space' && !gameActive && gameOverMenu.classList.contains('hidden')) {
+                startGame();
+            }
+        });
+        
+        gameCanvas.addEventListener('click', () => {
+            if (gameActive) {
+                jump();
+            }
+        });
+        
+        window.addEventListener('load', () => {
+            loadAllFrames(); // 👈 Загружаем кадры анимации
+            initClouds();
+            initDunes();
+            window.dispatchEvent(new Event('resize'));
+        });
+        
+        window.addEventListener('resize', function() {
+            const container = document.getElementById('gameContainer');
+            const aspectRatio = 800 / 400;
+            const windowWidth = window.innerWidth * 0.9;
+            const windowHeight = window.innerHeight * 0.8;
+            
+            let newWidth = windowWidth;
+            let newHeight = windowWidth / aspectRatio;
+            
+            if (newHeight > windowHeight) {
+                newHeight = windowHeight;
+                newWidth = windowHeight * aspectRatio;
+            }
+            
+            container.style.width = `${newWidth}px`;
+            container.style.height = `${newHeight}px`;
+        });
+    </script>
+</body>
+</html>
